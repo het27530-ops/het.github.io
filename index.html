@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="极兔运费">
+<meta name="theme-color" content="#1a7c3e">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>J&T 极兔 — 运费计算器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  :root {
+    --green: #1a7c3e;
+    --green-dark: #145f30;
+    --green-light: #e8f5ee;
+    --text: #1a1a1a;
+    --text-secondary: #666;
+    --border: #e8e8e8;
+    --bg: #f4f4f4;
+    --card: #ffffff;
+    --radius: 14px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Safe area for notch/home bar ── */
+  .safe-top    { height: env(safe-area-inset-top); background: var(--green); }
+  .safe-bottom { height: calc(env(safe-area-inset-bottom) + 12px); }
+
+  /* ── Header ── */
+  .header {
+    background: var(--green);
+    padding: 16px 20px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .logo {
+    background: #fff;
+    border-radius: 7px;
+    padding: 4px 9px;
+    font-weight: 900;
+    font-size: 14px;
+    color: var(--green);
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .header-text h1 {
+    color: #fff;
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .header-text p {
+    color: rgba(255,255,255,0.65);
+    font-size: 11.5px;
+    margin-top: 2px;
+  }
+
+  /* ── Scroll body ── */
+  .scroll-body {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px 16px 0;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    margin-bottom: 12px;
+  }
+
+  .card-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  /* ── Form fields ── */
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 6px;
+  }
+
+  select, input[type="number"] {
+    width: 100%;
+    padding: 13px 14px;
+    font-size: 16px; /* 16px prevents iOS zoom */
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background: #fafafa;
+    color: var(--text);
+    outline: none;
+    font-family: inherit;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color 0.15s;
+  }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23999' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    padding-right: 36px;
+  }
+
+  select:focus, input[type="number"]:focus {
+    border-color: var(--green);
+    background: #fff;
+  }
+
+  /* ── Button ── */
+  .btn {
+    width: 100%;
+    padding: 15px;
+    background: var(--green);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 600;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background 0.15s, transform 0.1s;
+    margin-bottom: 12px;
+  }
+
+  .btn:active { background: var(--green-dark); transform: scale(0.98); }
+
+  /* ── Result card ── */
+  .result-card {
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 18px 16px;
+    margin-bottom: 12px;
+    display: none;
+    animation: fadeIn 0.2s ease;
+  }
+
+  @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+  .result-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.4px;
+    margin-bottom: 14px;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .metric {
+    background: #f7f7f7;
+    border-radius: 10px;
+    padding: 12px 13px;
+  }
+
+  .metric.full { grid-column: 1 / -1; background: var(--green-light); }
+
+  .metric-label { font-size: 11px; color: #999; margin-bottom: 4px; }
+
+  .metric-value {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  .metric.full .metric-value {
+    font-size: 28px;
+    color: var(--green);
+  }
+
+  .detail {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.75;
+    background: #f9f9f9;
+    border-radius: 9px;
+    padding: 11px 13px;
+  }
+
+  /* ── Error ── */
+  .error {
+    color: #c0392b;
+    font-size: 13px;
+    padding: 10px 13px;
+    background: #fdf0ef;
+    border-radius: 9px;
+    margin-bottom: 12px;
+    display: none;
+  }
+
+  /* ── Price table toggle ── */
+  .table-toggle {
+    width: 100%;
+    background: var(--card);
+    border: none;
+    border-radius: var(--radius);
+    padding: 15px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0;
+    transition: color 0.15s;
+  }
+
+  .table-toggle:active { color: var(--green); }
+
+  .price-table-wrap {
+    display: none;
+    margin-top: 1px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--card);
+    border-radius: 0 0 var(--radius) var(--radius);
+    margin-bottom: 12px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    min-width: 520px;
+  }
+
+  thead tr { background: var(--green); color: #fff; }
+  thead th { padding: 9px 7px; text-align: center; font-weight: 600; white-space: nowrap; }
+  thead th:first-child { text-align: left; padding-left: 12px; }
+
+  tbody tr:nth-child(even) { background: #f7faf8; }
+  tbody td { padding: 8px 7px; text-align: center; color: #333; border-bottom: 1px solid #f0f0f0; white-space: nowrap; }
+  tbody td:first-child { text-align: left; padding-left: 12px; font-weight: 500; color: var(--text); white-space: normal; min-width: 130px; }
+
+  /* ── Install banner (shown only when installable) ── */
+  .install-banner {
+    background: var(--green-light);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .install-banner-text { flex: 1; font-size: 13px; color: var(--green-dark); line-height: 1.5; }
+  .install-banner-text strong { font-size: 14px; display: block; margin-bottom: 2px; }
+
+  .install-btn {
+    background: var(--green);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  /* ── iOS install tip ── */
+  .ios-tip {
+    background: var(--green-light);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    font-size: 13px;
+    color: var(--green-dark);
+    line-height: 1.6;
+    display: none;
+  }
+
+  .ios-tip strong { display: block; margin-bottom: 4px; font-size: 14px; }
+  .ios-tip .step { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; }
+  .ios-tip .num { background: var(--green); color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+
+  .footer-note {
+    text-align: center;
+    font-size: 11px;
+    color: #bbb;
+    padding: 4px 0 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="safe-top"></div>
+
+<div class="header">
+  <div class="logo">J&T 极兔速递</div>
+  <div class="header-text">
+    <h1>运费计算器</h1>
+    <p>七七文创冰箱贴 · 池店 · 4.27–4.31 活动价</p>
+  </div>
+</div>
+
+<div class="scroll-body">
+
+  <!-- iOS 添加到主屏幕提示 -->
+  <div class="ios-tip" id="ios-tip">
+    <strong>📲 添加到主屏幕，像 App 一样使用</strong>
+    <div class="step"><div class="num">1</div><span>点击 Safari 底部的 <strong>分享</strong> 按钮（方块加箭头图标）</span></div>
+    <div class="step"><div class="num">2</div><span>向下滑动，选择 <strong>添加到主屏幕</strong></span></div>
+    <div class="step"><div class="num">3</div><span>点击右上角 <strong>添加</strong>，桌面即出现图标</span></div>
+  </div>
+
+  <!-- Android/Chrome 安装横幅 -->
+  <div class="install-banner" id="install-banner">
+    <div class="install-banner-text">
+      <strong>📲 安装到手机桌面</strong>
+      像 App 一样使用，完全离线可用
+    </div>
+    <button class="install-btn" id="install-btn">安装</button>
+  </div>
+
+  <!-- 输入区 -->
+  <div class="card">
+    <div class="card-title">填写寄件信息</div>
+    <div class="field">
+      <label for="province">目的地省份</label>
+      <select id="province">
+        <option value="">— 请选择省份 —</option>
+        <option value="fujian">福建省内件</option>
+        <option value="zone1">江苏、浙江、安徽、广东、深圳、江西、湖南、上海、湖北</option>
+        <option value="zone2">广西、山东、河南、天津、河北、陕西、北京</option>
+        <option value="zone3">山西、重庆、四川、贵州、云南</option>
+        <option value="zone4">辽宁、吉林、黑龙江、海南</option>
+        <option value="zone5">宁夏、甘肃、内蒙古、青海</option>
+        <option value="zone6">新疆、西藏</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="weight">包裹重量（KG）</label>
+      <input type="number" id="weight" min="0.01" step="0.01" placeholder="例如：1.5" inputmode="decimal">
+    </div>
+  </div>
+
+  <div class="error" id="error"></div>
+
+  <button class="btn" onclick="calculate()">计算运费</button>
+
+  <!-- 结果区 -->
+  <div class="result-card" id="result">
+    <div class="result-title">计算结果</div>
+    <div class="metrics">
+      <div class="metric full">
+        <div class="metric-label">预估运费</div>
+        <div class="metric-value" id="r-fee">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">计费重量</div>
+        <div class="metric-value" id="r-weight">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">计费方式</div>
+        <div class="metric-value" id="r-method">—</div>
+      </div>
+    </div>
+    <div class="detail" id="r-detail"></div>
+  </div>
+
+  <!-- 价格表 -->
+  <button class="table-toggle" id="table-toggle" onclick="toggleTable()">
+    <span>查看完整价格表</span>
+    <span id="arrow">▼</span>
+  </button>
+  <div class="price-table-wrap" id="price-table">
+    <table>
+      <thead>
+        <tr>
+          <th>区域省份</th>
+          <th>≤0.5</th>
+          <th>≤1</th>
+          <th>≤1.5</th>
+          <th>≤2</th>
+          <th>≤2.5</th>
+          <th>≤3.2</th>
+          <th>首重</th>
+          <th>续重</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>福建省内件</td><td>2</td><td>2.8</td><td>3.7</td><td>4.5</td><td>5.2</td><td>5.7</td><td>5.7</td><td>0.9</td></tr>
+        <tr><td>江苏/浙江/安徽/广东/深圳/江西/湖南/上海/湖北</td><td>2</td><td>2.8</td><td>3.7</td><td>4.5</td><td>5.2</td><td>5.7</td><td>5.7</td><td>0.9</td></tr>
+        <tr><td>广西/山东/河南/天津/河北/陕西/北京</td><td>2</td><td>2.8</td><td>3.7</td><td>4.5</td><td>5.2</td><td>5.7</td><td>5.7</td><td>1.2</td></tr>
+        <tr><td>山西/重庆/四川/贵州/云南</td><td>2</td><td>2.8</td><td>3.7</td><td>4.5</td><td>5.2</td><td>5.7</td><td>5.7</td><td>1.4</td></tr>
+        <tr><td>辽宁/吉林/黑龙江/海南</td><td>2</td><td>2.8</td><td>4.1</td><td>4.8</td><td>5.2</td><td>5.7</td><td>5.7</td><td>3.1</td></tr>
+        <tr><td>宁夏/甘肃/内蒙古/青海</td><td>2</td><td>2.8</td><td>8.7</td><td>8.7</td><td>8.7</td><td>8.7</td><td>8.7</td><td>4.0</td></tr>
+        <tr><td>新疆/西藏</td><td>12.7</td><td>12.7</td><td>14.7</td><td>16.7</td><td>18.7</td><td>18.7</td><td>18.7</td><td>10.0</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="footer-note">离线可用 · 无需网络 · 数据截至 2024.04</div>
+  <div class="safe-bottom"></div>
+</div>
+
+<script>
+var rates = {
+  fujian: { tiers:[2,2.8,3.7,4.5,5.2,5.7], first:5.7, extra:0.9 },
+  zone1:  { tiers:[2,2.8,3.7,4.5,5.2,5.7], first:5.7, extra:0.9 },
+  zone2:  { tiers:[2,2.8,3.7,4.5,5.2,5.7], first:5.7, extra:1.2 },
+  zone3:  { tiers:[2,2.8,3.7,4.5,5.2,5.7], first:5.7, extra:1.4 },
+  zone4:  { tiers:[2,2.8,4.1,4.8,5.2,5.7], first:5.7, extra:3.1 },
+  zone5:  { tiers:[2,2.8,8.7,8.7,8.7,8.7], first:8.7, extra:4.0 },
+  zone6:  { tiers:[12.7,12.7,14.7,16.7,18.7,18.7], first:18.7, extra:10.0 }
+};
+
+var tierLabels = ["0<X≤0.5kg","0.51-1kg","1.01-1.5kg","1.51-2kg","2.01-2.5kg","2.51-3.2kg","X>3.2kg续重"];
+
+function getTierIndex(w) {
+  if (w <= 0.5) return 0;
+  if (w <= 1.0) return 1;
+  if (w <= 1.5) return 2;
+  if (w <= 2.0) return 3;
+  if (w <= 2.5) return 4;
+  if (w <= 3.2) return 5;
+  return 6;
+}
+
+function calculate() {
+  var prov = document.getElementById('province').value;
+  var wRaw = parseFloat(document.getElementById('weight').value);
+  var err = document.getElementById('error');
+  var res = document.getElementById('result');
+  err.style.display = 'none';
+  res.style.display = 'none';
+
+  if (!prov) { err.textContent = '请选择目的地省份'; err.style.display = 'block'; return; }
+  if (!wRaw || wRaw <= 0) { err.textContent = '请输入有效重量（大于 0 的数字）'; err.style.display = 'block'; return; }
+
+  var w = Math.ceil(wRaw);
+  var roundNote = (w !== wRaw) ? '实际重量 ' + wRaw + ' kg，向上取整后计费重量为 ' + w + ' kg。' : '';
+
+  var r = rates[prov];
+  var idx = getTierIndex(w);
+  var fee, method, detail;
+
+  if (idx < 6) {
+    fee = r.tiers[idx];
+    method = '按段计费';
+    detail = (roundNote ? roundNote + '\n' : '') + '计费重量 ' + w + ' kg 落在「' + tierLabels[idx] + '」区间，按该区间单价收费 ¥' + fee.toFixed(2) + '。';
+  } else {
+    var extraKg = Math.max(0, w - 1);
+    fee = r.first + extraKg * r.extra;
+    method = '首重+续重';
+    detail = (roundNote ? roundNote + '\n' : '') + '超过 3.2 kg，首重1kg ¥' + r.first.toFixed(1) + ' + 续重 ' + extraKg + ' kg × ¥' + r.extra + '/kg = ¥' + fee.toFixed(2) + '。';
+  }
+
+  document.getElementById('r-fee').textContent = '¥' + fee.toFixed(2);
+  document.getElementById('r-weight').textContent = w + ' kg' + (w !== wRaw ? '（取整）' : '');
+  document.getElementById('r-method').textContent = method;
+  document.getElementById('r-detail').textContent = detail;
+  res.style.display = 'block';
+  res.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+document.getElementById('weight').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') { e.target.blur(); calculate(); }
+});
+
+function toggleTable() {
+  var wrap = document.getElementById('price-table');
+  var arrow = document.getElementById('arrow');
+  var toggle = document.getElementById('table-toggle');
+  if (wrap.style.display === 'block') {
+    wrap.style.display = 'none';
+    arrow.textContent = '▼';
+    toggle.style.borderRadius = '14px';
+  } else {
+    wrap.style.display = 'block';
+    arrow.textContent = '▲';
+    toggle.style.borderRadius = '14px 14px 0 0';
+  }
+}
+
+/* ── PWA: Service Worker ── */
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
+}
+
+/* ── PWA: Android/Chrome install prompt ── */
+var deferredPrompt;
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-banner').style.display = 'flex';
+});
+
+document.getElementById('install-btn').addEventListener('click', function() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(function() {
+    deferredPrompt = null;
+    document.getElementById('install-banner').style.display = 'none';
+  });
+});
+
+/* ── PWA: iOS Safari 添加到主屏提示 ── */
+var isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+var isInStandaloneMode = window.navigator.standalone === true;
+if (isIOS && !isInStandaloneMode) {
+  document.getElementById('ios-tip').style.display = 'block';
+}
+</script>
+</body>
+</html>
